@@ -28,6 +28,7 @@ type PresetDef struct {
 	Kind      Kind     `json:"kind"`
 	Chat      string   `json:"chat,omitempty"`
 	Responses string   `json:"responses,omitempty"`
+	Decisions string   `json:"decisions,omitempty"`
 	Anthropic string   `json:"anthropic,omitempty"`
 	Decide    string   `json:"decide,omitempty"` // a decision API: the provider only routes (see decide.go)
 	Catalog   string   `json:"catalog,omitempty"`
@@ -253,7 +254,8 @@ var presets = []PresetDef{
 		HeaderHints: []string{"anthropic-workspace-id"}},
 	{ID: "openai", Name: "OpenAI", Icon: "openai", Kind: KindVendor, Catalog: "openai",
 		Chat: "https://api.openai.com/v1", Responses: "https://api.openai.com/v1",
-		Website: "https://platform.openai.com", KeysURL: "https://platform.openai.com/api-keys"},
+		Decisions: "https://api.openai.com/v1",
+		Website:   "https://platform.openai.com", KeysURL: "https://platform.openai.com/api-keys"},
 	{ID: "google", Name: "Google Gemini", Icon: "gemini-color", Kind: KindVendor, Catalog: "google",
 		Chat:    "https://generativelanguage.googleapis.com/v1beta/openai",
 		Note:    "Gemini Developer API",
@@ -1239,7 +1241,7 @@ func FromPreset(id string) (Provider, error) {
 	}
 	p := Provider{
 		ID: pr.ID, Name: pr.Name, Icon: pr.Icon, Preset: pr.ID,
-		Chat: pr.Chat, Responses: pr.Responses, Anthropic: pr.Anthropic, Decide: pr.Decide,
+		Chat: pr.Chat, Responses: pr.Responses, Decisions: pr.Decisions, Anthropic: pr.Anthropic, Decide: pr.Decide,
 		Catalog: pr.Catalog, Website: pr.Website, KeysURL: pr.KeysURL,
 	}
 	if a, ok := presetAliases[id]; ok && a.region != "" {

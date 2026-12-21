@@ -10576,6 +10576,12 @@ function drawEditor(p, presetID) {
   }
 
   // Jev's endpoint may be its gateway's own (Cloudflare's …/ai/run)
+  // OpenAI Decisions has its own optional base. Older providers use Chat's.
+  if ((p?.preset||pr?.id)==="openai"||hostOf(draft.chat||p?.chat||"")==="api.openai.com"||p?.decisions) {
+    const du=input(p?.decisions||pr?.decisions||"", draft.chat||p?.chat||pr?.chat, "url"); du.oninput = () => draft.decisions = du.value;
+    ed.append(...field(t("Decisions URL"), du));
+  }
+
   if (decides && !custom && (p?.preset || pr?.id) !== "remote-magpie") {
     if (draft.decide === undefined) draft.decide = p?.decide || pr?.decide || "";
     const du = input((address && movedURLs(draft)?.decide) || draft.decide, pr?.decide || "https://…", "url");
@@ -10726,6 +10732,7 @@ function drawEditor(p, presetID) {
     if (waiting) return waiting.then((ok) => ok && save());
     // new: an Add never replaces a provider that has the id already
     const body = { id: p ? slug(draft.id) || p.id : draft.id, from: p?.id, name: draft.name, preset: draft.preset, key: draft.key || "", chat: draft.chat, responses: draft.responses, anthropic: draft.anthropic, gemini: (draft.gemini || "").trim(), catalog: draft.catalog, models: p ? chosenIds() : draft.extra, headers: headersOf(draft.headers), new: isNew };
+    if (draft.decisions !== undefined) body.decisions = draft.decisions;
     if (keyNote && draft.keyName?.trim() && splitKeys(draft.key || "").length < 2) body.keyName = draft.keyName.trim();
     if (isNew && draft.copyOf) body.copyOf = draft.copyOf;
     const xb = extraBodyOf(draft.extraBody);

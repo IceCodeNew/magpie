@@ -108,6 +108,9 @@ type Provider struct {
 	// the Anthropic base is the root (what ANTHROPIC_BASE_URL takes).
 	Chat      string `json:"chat,omitempty"`
 	Responses string `json:"responses,omitempty"`
+	// Decisions overrides the OpenAI-style base for /decisions. Empty
+	// keeps the shared OpenAI base used by providers saved before it existed.
+	Decisions string `json:"decisions,omitempty"`
 	Anthropic string `json:"anthropic,omitempty"`
 	// Gemini is the base of Google's Gemini API, or of one that answers as
 	// it does (…/v1beta): models/{model}:streamGenerateContent is asked
@@ -2534,6 +2537,21 @@ func ownNetwork(hostport string) bool {
 // and Responses'), which a base given whole is cut of (openAIBase).
 var openAIEndpoints = [...]string{"/chat/completions", "/responses"}
 
+// openAIDecisionsBase is u, an OpenAI Decisions base without the
+// /decisions endpoint a user may have pasted. The /v1 prefix stays part of
+// the base, so both https://host/v1 and https://host/v1/decisions ask the
+// same endpoint once.
+func openAIDecisionsBase(u string) string {
+	t := trimBase(u)
+	const endpoint = "/decisions"
+	if len(t) > len(endpoint) && strings.EqualFold(t[len(t)-len(endpoint):], endpoint) {
+		if b := trimBase(t[:len(t)-len(endpoint)]); hasHost(b) {
+			return b
+		}
+	}
+	return t
+}
+
 // openAIBase is u, an OpenAI base URL (Chat's or Responses'), without the
 // endpoint it was given with: …/v1/responses or …/v1/chat/completions,
 // any case, a trailing slash or none, is …/v1, which magpie asks
@@ -2698,7 +2716,7 @@ func normalize(p Provider) Provider {
 		}
 	}
 	p.remoteMagpieEndpoints()
-	for _, u := range []*string{&p.Chat, &p.Responses, &p.Anthropic, &p.Gemini, &p.Decide, &p.MediaURL, &p.Website, &p.KeysURL} {
+	for _, u := range []*string{&p.Chat, &p.Responses, &p.Decisions, &p.Anthropic, &p.Gemini, &p.Decide, &p.MediaURL, &p.Website, &p.KeysURL} {
 		// a scheme already there stays (WithScheme), whatever its case; one
 		// saved twice by an older editor is one again
 		*u = strings.TrimRight(WithScheme(*u, "https"), "/")
@@ -2709,6 +2727,7 @@ func normalize(p Provider) Provider {
 	// a 404, whatever was typed); and the Anthropic base is the root
 	// /v1/messages is asked at (anthropicBase)
 	p.Chat, p.Responses = openAIBase(p.Chat), openAIBase(p.Responses)
+	p.Decisions = openAIDecisionsBase(p.Decisions)
 	p.Anthropic = anthropicBase(p.Anthropic)
 	p.Gemini = GeminiBase(p.Gemini)
 	p.Decide = DecideBase(p.Decide)

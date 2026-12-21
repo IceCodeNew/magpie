@@ -25,6 +25,16 @@ Plugin ownership of the deprecated built-in subscriptions is in
 [Provider and plugin ownership](provider-plugins.md). How the gateway orders
 keys and accounts per request is in [Gateway routing and fallback](gateway-routing.md).
 
+## OpenAI Decisions address
+
+The OpenAI provider editor exposes a separate Decisions URL, saved as
+`Provider.Decisions` (`decisions`). It is a base URL with `/decisions`
+appended by `serveRetrieval` in [embeddings.go](../../internal/gateway/embeddings.go).
+New OpenAI presets use `https://api.openai.com/v1`. An empty field, including
+providers saved before this field existed, uses `OpenAIBase()`. Clearing the
+field restores that fallback. System One continues to use the separate
+`Decide` field.
+
 Every model in the provider editor with a known context window includes
 its exact token count in the model button's tooltip (`modelOrder` in
 [`modelorder.js`](../../internal/gui/assets/modelorder.js), #6635). The tooltip also keeps

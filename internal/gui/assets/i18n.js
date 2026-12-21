@@ -4,6 +4,7 @@
 // works. {name} slots are filled by t(str, vars).
 const I18N = {
   zh: {
+    "Decisions URL": "Decisions 地址",
     // a Take over of a project's own skill turned down (library.TakeOverRefused)
     "{name} is a link: magpie takes over only a folder, and leaves a link as it is": "{name} 是一个链接：magpie 只接管文件夹，链接保持不动",
     "The library has another skill called {name}: nothing is taken over, so neither is lost. Rename the project's folder, then take it over": "资源库里已经有另一个叫 {name} 的技能：这次没有接管，两边都不会丢。把项目里的文件夹改个名，再接管",
@@ -6871,6 +6872,7 @@ const I18N = {
     "Unavailable": "不可用",
   },
   "zh-TW": {
+    "Decisions URL": "Decisions 位址",
     // a Take over of a project's own skill turned down (library.TakeOverRefused)
     "{name} is a link: magpie takes over only a folder, and leaves a link as it is": "{name} 是一個連結：magpie 只接管資料夾，連結保持不動",
     "The library has another skill called {name}: nothing is taken over, so neither is lost. Rename the project's folder, then take it over": "資源庫裡已經有另一個叫 {name} 的技能：這次沒有接管，兩邊都不會遺失。把專案裡的資料夾改個名，再接管",
@@ -13722,6 +13724,7 @@ const I18N = {
     "Unavailable": "無法使用",
   },
   ja: {
+    "Decisions URL": "Decisions URL",
     // a Take over of a project's own skill turned down (library.TakeOverRefused)
     "{name} is a link: magpie takes over only a folder, and leaves a link as it is": "{name} はリンクです。magpie が引き継ぐのはフォルダーだけで、リンクはそのままにします",
     "The library has another skill called {name}: nothing is taken over, so neither is lost. Rename the project's folder, then take it over": "ライブラリには {name} という別のスキルがすでにあります。引き継がなかったので、どちらも失われません。プロジェクトのフォルダー名を変えてから引き継いでください",
@@ -20575,6 +20578,7 @@ const I18N = {
     "Unavailable": "利用不可",
   },
   de: {
+    "Decisions URL": "Decisions-URL",
     // a Take over of a project's own skill turned down (library.TakeOverRefused)
     "{name} is a link: magpie takes over only a folder, and leaves a link as it is": "{name} ist ein Link: magpie übernimmt nur Ordner und lässt einen Link, wie er ist",
     "The library has another skill called {name}: nothing is taken over, so neither is lost. Rename the project's folder, then take it over": "Die Bibliothek hat schon einen anderen Skill namens {name}: Nichts wurde übernommen, also geht keiner verloren. Benenne den Ordner im Projekt um und übernimm ihn dann",
@@ -27428,6 +27432,7 @@ const I18N = {
     "Unavailable": "Nicht verfügbar",
   },
   ko: {
+    "Decisions URL": "Decisions URL",
     // a Take over of a project's own skill turned down (library.TakeOverRefused)
     "{name} is a link: magpie takes over only a folder, and leaves a link as it is": "{name} 항목은 링크예요. magpie는 폴더만 넘겨받고 링크는 그대로 둬요",
     "The library has another skill called {name}: nothing is taken over, so neither is lost. Rename the project's folder, then take it over": "라이브러리에 {name}(이)라는 다른 스킬이 이미 있어요. 넘겨받지 않았으니 어느 쪽도 잃지 않아요. 프로젝트의 폴더 이름을 바꾼 뒤 넘겨받으세요",
