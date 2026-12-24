@@ -56,6 +56,24 @@ func SetAdminHandler(h http.Handler) { adminHandler.Store(&h) }
 // AdminCode is the error code a key without Admin is refused with.
 const AdminCode = "gateway_key_not_admin"
 
+// ProvisionKeyScopeCode is the error code a scoped provision key
+// (access.Key.LibraryScopes) is refused a domain or surface outside its
+// scopes with (#9999).
+const ProvisionKeyScopeCode = "provision_key_scope"
+
+// AdminLibraryScope is the access.LibraryScope* domain rest needs, or
+// "" when any Library grant reaches it (agents discovery).
+func AdminLibraryScope(rest string) string {
+	p := path.Clean("/" + rest)
+	switch {
+	case p == "/library/instructions" || strings.HasPrefix(p, "/library/instructions/"):
+		return access.LibraryScopeInstructions
+	case p == "/library/skills" || strings.HasPrefix(p, "/library/skills/"):
+		return access.LibraryScopeSkills
+	}
+	return ""
+}
+
 func adminRefuse(w http.ResponseWriter, status int, code, msg string) {
 	writeJSON(w, status, map[string]any{"error": map[string]any{"message": msg, "type": "permission_error", "code": code}})
 }
@@ -74,6 +92,11 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rest := "/" + strings.TrimPrefix(r.URL.Path, AdminPath)
+	if scope := AdminLibraryScope(rest); who.Provision() && who.Library != "" && scope != "" && !who.LibraryAllows(scope) {
+		log.Printf("refused %s %s: provision key %q lacks scope %s", r.Method, r.URL.Path, who.KeyName, scope)
+		adminRefuse(w, http.StatusForbidden, ProvisionKeyScopeCode, "this provision key's scopes do not cover this route: grant it "+scope)
+		return
+	}
 	level, cmd := who.Admin, "admin"
 	if AdminLibrary(rest) {
 		level, cmd = who.Library, "library"

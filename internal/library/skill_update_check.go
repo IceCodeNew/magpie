@@ -30,6 +30,10 @@ type HeldUpdate struct {
 	Seen string `json:"seen,omitempty"`
 	// ID is a new skill's (NewSkill.ID), which stays offered to add
 	ID string `json:"id,omitempty"`
+	// src is where the update is from when that isn't the skill's own
+	// source, which was at then: a provision key's install of another tag
+	// (updateTo)
+	src, at *Source
 }
 
 // WarnedError is an update of one skill refused for its new warnings.
@@ -52,9 +56,9 @@ func (e *WarnedError) Error() string {
 }
 
 // check reads the version fetched against the one installed, before the
-// library's lock is taken: up.held is set when it brings new warnings. An
-// installed one that isn't there or can't be read has none, so each of
-// the fetched one's is new.
+// library's lock is taken, but for a provision key's (updateTo): up.held
+// is set when it brings new warnings. An installed one that isn't there or
+// can't be read has none, so each of the fetched one's is new.
 func (up *skillUpdate) check(s *Skill) {
 	if !skillscan.On() {
 		return
@@ -113,6 +117,18 @@ func holdUpdate(h *HeldUpdate) {
 	}
 	c.Held = h
 	checks.m[h.Name] = c
+}
+
+// heldFrom is the source of the update of s held with the warnings seen,
+// nil when it is the skill's own, or was held for another skill by its name
+// that is gone since.
+func heldFrom(s *Skill, seen string) *Source {
+	checks.Lock()
+	defer checks.Unlock()
+	if h := checks.m[s.Name].Held; h != nil && seen != "" && h.Seen == seen && sameSource(h.at, s.Source) {
+		return h.src
+	}
+	return nil
 }
 
 // stillHeld is had's held update, when the check made now finds the skill

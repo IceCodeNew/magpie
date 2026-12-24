@@ -292,9 +292,9 @@ func sealedNote(k, agent string) {
 // not.
 func gatewayTakes(k string) bool {
 	who, ok := access.Authenticate(k)
-	// Magpie Browser's key reaches no model, so an agent holding it
-	// doesn't go through magpie
-	return ok && !who.Browser
+	// Magpie Browser's key and a provision key reach no model, so an agent
+	// holding one doesn't go through magpie
+	return ok && !who.Browser && !who.Provision()
 }
 
 // gatewayKey says want is a key magpie gives an agent for its gateway:

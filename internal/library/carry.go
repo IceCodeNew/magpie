@@ -820,8 +820,9 @@ func Put(b *Bundle) (*Result, error) {
 					if n.From == "" {
 						n.From = cur.From
 					}
-					n.Gone = cur.Gone // kept on this computer only
-					n.Home = cur.Home // where it was in this computer's agents
+					n.Gone = cur.Gone                   // kept on this computer only
+					n.Home = cur.Home                   // where it was in this computer's agents
+					n.ProvisionedBy = cur.ProvisionedBy // a key of this computer's
 					if keep[s.Name] {
 						// the same files: what was fetched is still known
 						n.Hash, n.Own, n.Commit = cur.Hash, cur.Own, cur.Commit

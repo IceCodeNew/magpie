@@ -107,6 +107,18 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 	// the Library's routes take a key that carries Library, and a key
 	// that carries Library alone reaches nothing else
 	who := access.Caller(r.Context())
+	if who.Provision() {
+		// a scoped provision key never reaches non-Library admin routes,
+		// and inside Library routes needs the matching domain scope
+		if !gateway.AdminLibrary(r.URL.Path) {
+			adminError(w, http.StatusForbidden, "this provision key reaches only the Library's management routes")
+			return
+		}
+		if scope := gateway.AdminLibraryScope(r.URL.Path); who.Library != "" && scope != "" && !who.LibraryAllows(scope) {
+			adminCodeError(w, http.StatusForbidden, gateway.ProvisionKeyScopeCode, "this provision key's scopes do not cover this route: grant it "+scope)
+			return
+		}
+	}
 	if gateway.AdminLibrary(r.URL.Path) {
 		if who.Library == "" {
 			adminError(w, http.StatusForbidden, "this gateway key may not write the Library's instructions and skills")
@@ -212,14 +224,21 @@ func adminMayChangeKey(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	var in struct {
-		Key   string `json:"key"`
-		Group string `json:"group"`
+		Key           string          `json:"key"`
+		Group         string          `json:"group"`
+		LibraryScopes json.RawMessage `json:"libraryScopes"`
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		adminError(w, http.StatusBadRequest, err.Error())
 		return false
 	}
 	action := r.PathValue("action")
+	if in.LibraryScopes != nil {
+		// a provision key writes the Library, which managing magpie
+		// doesn't give: made here, its secret would be the caller's
+		adminError(w, http.StatusForbidden, "the management API makes no provision key: use `magpie provision-key` or the app")
+		return false
+	}
 	joins := (action == "add-key" || action == "group-key") && strings.TrimSpace(in.Group) != ""
 	if in.Key == "" && !joins {
 		return true // add-key in no group, or a body the handler refuses itself
@@ -276,7 +295,7 @@ func adminKeptKey(k access.Key) string {
 		return "may manage magpie"
 	case k.Memory:
 		return "may use Magpie Memory from another computer"
-	case k.Library != "":
+	case k.Library != "" || len(k.LibraryScopes) > 0:
 		return "may write the Library's instructions and skills"
 	}
 	return ""

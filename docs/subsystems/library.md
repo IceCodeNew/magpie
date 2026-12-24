@@ -142,6 +142,22 @@ skill's original relative path (`skillPickerList`, `library-pick-scroll.test.cjs
 
 ## Constraints and failure behavior
 
+- A provision key's install (`InstallProvisioned`,
+  [`provision.go`](../../internal/library/provision.go), #9999) is run again
+  on every push, so a skill the library has from that repository is updated
+  from the download at hand, at the ref the source names, where
+  `InstallSkills` leaves it. The download is the call's own (`probeSource`),
+  never one `keepProbe` keeps: that could be from before the push, and is
+  removed when another job probes the source. It is `Anonymous`. Only a
+  skill the call adds gets `Skill.ProvisionedBy`, the key's id: that key may
+  remove it without confirming, and one the user had stays theirs though the
+  key updates it. An update held back (`EditedError`, `WarnedError`; a skill
+  of the user's `followsHere` would link counts as edited when its files
+  differ) stops no other skill of the call. `ProvisionedBy` names a key of
+  this computer's: a bundle doesn't carry it, and `Put` keeps it
+  (`TestProvisionKeyInstallIsRepeatable`, `TestProvisionKeyInstallsAnotherTag`,
+  `TestProvisionKeyInstallsAtOnce`, `TestProvisionKeyInstallIsHeldBack`,
+  `TestProvisionKeyRemovesOnlyItsOwn`, `TestProvisionedByStaysOnThisComputer`).
 - Project sync removes complete Magpie blocks in `.gitignore` and
   `info/exclude`, keeping user lines and their original line endings.
   Files with no matching block are left untouched unless sync needs to
@@ -286,6 +302,7 @@ Narrow windows retain the compact chip layout. See
 
 ```sh
 go test -tags nogui ./internal/library -run 'TestPlugin|TestGit|TestInstallFromGitRepo|TestReadLooksAtEachFolderOnce|TestLinkChangedBetweenVisitsShows|TestUnreadablePartIsLookedAtAgain|TestCheckSkillsFindsNewOnes|TestNewBase|TestUpdateKeeps|TestCheckDue|TestCheckSkillsMarksItDone|TestTargets|TestWSLPiMCP|TestWSLMCPSiblings|TestServer|TestHub|TestImportServer|TestCheck|TestInstructions|TestInstructionsSetLinkedToAgentsFile|TestInstructionSets|TestTakesAlma|TestAlma|TestLinkedSet|TestLinkRefused|TestSkill|TestRemoveFoundSkill|TestDeleteImportedSkill|TestDeleteLinkedImport|TestInstallSet|TestInstallLists|TestEverySkillAgents|TestEveryServerAgents|TestSomeServersAgents|TestRemoveServers|TestRTK|TestEnvRefs|TestDshRefRoundTrip|TestDshImportKeepsJS|TestAgentMCPFiles|TestCodeBuddyMCPFile|TestZedMCP|TestOwnServerFromElsewhereRunsThisMagpie|TestUsersOwnServerStaysAsItIs|TestCarriedOwnServerIsEachComputersMagpie|TestCarry|TestPageReadDoesntReadUnchangedSkillsAgain|TestJustWrittenSkillIsReadAgain|TestUnreadableSkillIsntRememberedAsDifferent|TestGlanceLeavesOutTheAgentsSkills|TestPluginAgent|TestPluginMCPFormatsAreWritten|TestToolsOff|TestOffList|TestHooks|TestSubagent|TestCheckRenewsMagpiesSignIn|TestCheckWSLOnlyServerInItsDistro|TestCheckWindowsServerHere|TestCheckMixedServerEachSide|TestCheckSaysSignInRanOut|TestCheckNamesAgentsSignedInThemselves|TestSignInAsTheUsersOwnApp|TestOAuthAppChecked|TestOAuthAppSecretCarried|TestGoneAgentListedToTakeOut|TestGoneAgentWithItsFolderGoneIsNotListed|TestUpdateFindsSkillsRemovedUpstream|TestGoneFromNeedsTheSourceRead|TestDeleteTakesTheSkillsCLILockEntry|TestRemoveFoundTakesTheSkillsCLILockEntry|TestForgetSkillLock|TestCLIName|TestRemoveGoneLinkedInSkill'
+go test -tags nogui ./internal/gui -run 'TestProvisionKey'
 go test -tags nogui ./internal/library -run 'TestCommand'
 go test -tags nogui ./internal/library -run 'TestRule'
 go test -tags nogui ./internal/library -run 'TestSkillGroups|TestCarrySkillGroups|TestCarryOldBundleKeepsSkillGroups'

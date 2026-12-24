@@ -100,10 +100,20 @@ const (
 
 // keySurfaceGuard refuses a key held to no model every route of
 // keyModelRoutes, and one held to no MCP server every route of
-// keyMCPRoutes. It sits after readOnlyGuard, where the key is known.
+// keyMCPRoutes. A provision key is refused every route but AdminPath, one
+// added later included. It sits after readOnlyGuard, where the key is known.
 func keySurfaceGuard(mux *routeMux, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		who := access.Caller(r.Context())
+		if who.Provision() {
+			if _, pattern := mux.Handler(r); pattern != AdminPath {
+				log.Printf("refused %s %s: gateway key %q is a Library provision key", r.Method, r.URL.Path, who.KeyName)
+				writeJSON(w, http.StatusForbidden, map[string]any{"error": map[string]any{
+					"message": "this key only provisions the Library's instructions and skills through " + AdminPath + "library/...: it can call no model and use no MCP server",
+					"type":    "permission_error", "code": ProvisionKeyScopeCode}})
+				return
+			}
+		}
 		noModels, noMCP := who.ModelsOff(), who.MCPOff()
 		if !noModels && !noMCP {
 			next.ServeHTTP(w, r)

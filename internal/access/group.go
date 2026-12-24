@@ -46,14 +46,16 @@ func CleanGroup(name string) (string, error) {
 
 // groupRefusal is why k can't be in a key group, "" when it can: the
 // sharing key is given to magpie's own agents, whose settings are set
-// apart; a read-only key or the Browser extension's uses no model; an
-// issued key is held to what its issuer gave it.
+// apart; a read-only key, the Browser extension's or a provision key uses
+// no model; an issued key is held to what its issuer gave it.
 func groupRefusal(k Key, defaultKey bool) string {
 	switch {
 	case defaultKey:
 		return "The sharing key is the one magpie gives agents that reach it from elsewhere, so it can't be in a group: add a key of its own for that"
 	case k.Browser || k.ReadOnly:
 		return "A read-only key, or the Magpie Browser extension's, uses no model, so it can't be in a group"
+	case k.provision():
+		return "A provision key uses no model, so it can't be in a group"
 	case k.Issuer != "" || !k.Expires.IsZero():
 		return "An issued key keeps what its issuer gave it, so it can't be in a group"
 	}

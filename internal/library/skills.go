@@ -38,6 +38,10 @@ type Skill struct {
 	Name   string  `json:"name"`
 	Bundle string  `json:"bundle,omitempty"` // the plugin it came with (plugin.go)
 	Source *Source `json:"source,omitempty"`
+	// ProvisionedBy is the id of the provision key that added the skill
+	// (#9999), the one key that may remove it without confirming; "" for
+	// one the user added.
+	ProvisionedBy string `json:"provisionedBy,omitempty"`
 	// Shared is the folder another computer links the skill from, when
 	// this computer links its own (skill_os.go): Collect carries it in
 	// Source's place, so the others keep theirs. This computer's own.
@@ -1813,6 +1817,12 @@ func ProbeSkillsCtx(ctx context.Context, input string) (*Probe, error) {
 // the skills by that name (fetchSkillFiles), and the probe is kept apart
 // from a whole one (probeKey).
 func probeSkills(ctx context.Context, input, name string) (*Probe, error) {
+	return probeSource(ctx, input, name, keepProbe)
+}
+
+// probeSource is probeSkills handing its download, with the key it is kept
+// under, to keep, which has the folder from then on.
+func probeSource(ctx context.Context, input, name string, keep func(key string, p *Probe, tmp string)) (*Probe, error) {
 	input = strings.TrimSpace(skillsCommand(input))
 	if input == "" {
 		return nil, fmt.Errorf("paste a GitHub or git repository's link or a folder's path")
@@ -1852,7 +1862,7 @@ func probeSkills(ctx context.Context, input, name string) (*Probe, error) {
 		if part && name != "" {
 			key = probeKey(input, name)
 		}
-		keepProbe(key, p, tmp)
+		keep(key, p, tmp)
 	} else if _, ok, err := gitSource(input); ok && err != nil {
 		return nil, err
 	} else {
@@ -2316,7 +2326,22 @@ func UpdateSkillSeen(name string, replace bool, seen string) (*Result, error) {
 	if edited, _ := l.editState(s, Targets()); edited && !replace {
 		return nil, editedError(s)
 	}
+	// the update the user was shown, which may be from another tag
+	own, src := s.Source, heldFrom(s, seen)
+	if src != nil {
+		at := *s
+		at.Source, s = src, &at
+	}
 	up, err := f.prepare(s)
+	if src != nil {
+		if err != nil {
+			// a tag deleted since, say: kept, it would fail at every try
+			// and hold back the updates of the skill's own source
+			forgetCheck(name)
+			return nil, fmt.Errorf("the update of %s from %s can't be fetched, so it is no longer offered: %w", name, src, err)
+		}
+		up.adopt = true
+	}
 	var gone *GoneError
 	if errors.As(err, &gone) {
 		markGone([]string{name}, nil)
@@ -2328,6 +2353,9 @@ func UpdateSkillSeen(name string, replace bool, seen string) (*Result, error) {
 		return nil, err
 	}
 	if up.check(s); up.held != nil && up.held.Seen != seen {
+		if src != nil {
+			up.held.src, up.held.at = src, own
+		}
 		holdUpdate(up.held)
 		return nil, &WarnedError{*up.held}
 	}

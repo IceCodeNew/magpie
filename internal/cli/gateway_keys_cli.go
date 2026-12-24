@@ -1354,6 +1354,9 @@ func accessWord(k access.Key) string {
 	if k.ReadOnly {
 		return "read-only"
 	}
+	if len(k.LibraryScopes) > 0 {
+		return "provision"
+	}
 	return "full"
 }
 

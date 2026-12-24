@@ -3513,6 +3513,34 @@ repositories or an intranet host signed in with their credentials
 (`TestAdminAPILibraryScope`, `TestAdminAPILibrary`,
 `TestAdminAPILeavesLibraryKeys`).
 
+A provision key (#9999) is a key with `Key.LibraryScopes`: a pipeline's
+credential for the Library's instructions, its skills or both
+(`magpie provision-key`, [`provision_key_cli.go`](../../internal/cli/provision_key_cli.go);
+the app's `gatewayScopesDraftPick`, `gateway-key-provision.test.cjs`).
+
+- It is one from `add-key` on and stays one. `Update` takes only
+  `provisionActions` on it, so nothing gives it models or takes its scopes
+  away, and `library-key` turned off leaves it with nothing to reach. Its
+  secret is in a pipeline's store: a leaked copy must not become an
+  ordinary key's (`TestProvisionKeyStaysOne`).
+- `keySurfaceGuard` refuses it every route pattern but `AdminPath`, by what
+  it may reach rather than a list of what it may not, so a route added
+  later is refused too (`TestProvisionKeyEveryRoute`). The one route that
+  answers it is `GoroutinesPath`, which asks this computer for no key.
+  `Models` and `MCP` are kept at none beside the scopes, so an older magpie
+  that reads the file gives it neither.
+- `admin` asks `AdminLibraryScope` of a path, and `serveAdmin` asks again.
+  Scopes a magpie doesn't know give nothing (`TestProvisionKeyScopes`,
+  `TestProvisionKeyUnknownScopeReachesNothing`).
+- `access.Export` leaves it out of every bundle, and `access.Restore` keeps
+  the ones here, leaving out a bundle's key with the id or secret of one
+  (`TestProvisionKeyStaysOnItsComputer`).
+- An Admin key can neither make nor change one: `adminMayChangeKey` refuses
+  `libraryScopes` on any key action (`TestAdminAPILeavesProvisionKeys`).
+
+What its installs and removals are held to is the
+[Library's](library.md#constraints-and-failure-behavior).
+
 ### Route events for a display
 
 A display on the network (#3387, joe21_eee: an ESP32 screen) shows every
