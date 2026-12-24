@@ -224,16 +224,19 @@ function gatewayKeyForm() {
     const had = new Set(gatewayKeys.map((k) => k.id));
     const mine = own.value.trim() !== "";
     const body = mine ? { name: name.value, secret: own.value } : { name: name.value };
-    if (gatewayGroupDraft) body.group = gatewayGroupDraft;
+    if (gatewayScopesDraft) Object.assign(body, { library: "local", libraryScopes: gatewayScopesDraft.split(",") });
+    else if (gatewayGroupDraft) body.group = gatewayGroupDraft;
     const out = await (mine ? gatewayOwnKeyAction : gatewayKeyAction)("add-key", body);
     if (!out) {
       add.disabled = false;
       if (until) arrived($("#view-gateway"));
       return;
     }
+    const provision = !!gatewayScopesDraft;
     gatewayOwnDraft = "";
     gatewayGroupDraft = "";
-    status(t(mine ? "Gateway key created. Clients that send this key reach magpie now." : "Gateway key created. Use Copy on its row to connect a client."), "ok");
+    gatewayScopesDraft = "";
+    status(t(provision ? "Library key created. It works from this computer; Library API in its menu lets other computers use it." : mine ? "Gateway key created. Clients that send this key reach magpie now." : "Gateway key created. Use Copy on its row to connect a client."), "ok");
     // asked first whether a provider's key is meant, the press is long past
     if (performance.now() >= until) return;
     const made = [...$("#gatewayKeys").querySelectorAll(".acc[data-key]")].find((r) => !had.has(r.dataset.key));
@@ -241,7 +244,7 @@ function gatewayKeyForm() {
     arrived($("#view-gateway"));
   };
   add.onclick = go;
-  const cancelled = () => { gatewayKeyDraft = null; gatewayOwnDraft = ""; gatewayGroupDraft = ""; renderGatewayKeys(); };
+  const cancelled = () => { gatewayKeyDraft = null; gatewayOwnDraft = ""; gatewayGroupDraft = ""; gatewayScopesDraft = ""; renderGatewayKeys(); };
   for (const i of [name, own]) i.onkeydown = (e) => {
     e.stopPropagation();
     if (e.key === "Enter" && !add.disabled) go(e);
@@ -252,7 +255,11 @@ function gatewayKeyForm() {
   const fields = el("div", "kf");
   fields.append(name, own);
   const bar = el("div", "kb");
-  bar.append(...gatewayGroupDraftPick(), el("span", "grow"), cancel, add);
+  // a provision key uses no model, so it takes no group's settings
+  const groups = gatewayGroupDraftPick();
+  const grouped = () => { for (const b of groups) b.hidden = !!gatewayScopesDraft; };
+  grouped();
+  bar.append(gatewayScopesDraftPick(grouped), ...groups, el("span", "grow"), cancel, add);
   box.append(fields, bar);
   return box;
 }
@@ -321,7 +328,7 @@ function renderGatewayKeys() {
     tick.onclick = () => gatewayKeyAction(k.off ? "on-key" : "off-key", { key: k.id });
     // the copy sits by the key it copies (the owner: stranded among the
     // badges it read as nobody's); Rotate and Remove wait in the row's menu
-    row.append(tick, gatewayRename(k), el("span", "plan mono", k.masked), copyCallerKeyBtn(k), el("span", "grow"), ...gatewayGroupBadge(k), ...(k.browser ? [gatewayBrowserTag()] : k.readOnly ? [gatewayReadOnlyTag()] : k.admin && gatewayKeyCanAdmin(k) ? [gatewayAdminTag(k)] : []), ...(k.memory && gatewayKeyCanAdmin(k) ? [gatewayMemoryTag()] : []), ...(k.library && gatewayKeyCanAdmin(k) ? [gatewayLibraryTag(k)] : []), gatewayModelsBadge(k), ...gatewayKeptOutBadge(k), ...gatewayMCPBadge(k), gatewayQuotasBadge(k), ...(k.browser || k.readOnly ? [] : [gatewayConcurrencyBadge(k), ...gatewaySessionsBadge(k), ...gatewaySkydiveBadge(k), gatewayTierBadge(k), gatewayRoutingBadge(k), gatewayRedactBadge(k)]), gatewayLimitBadge(k), gatewayKeyMore(k));
+    row.append(tick, gatewayRename(k), el("span", "plan mono", k.masked), copyCallerKeyBtn(k), el("span", "grow"), ...gatewayGroupBadge(k), ...(k.browser ? [gatewayBrowserTag()] : k.readOnly ? [gatewayReadOnlyTag()] : k.admin && gatewayKeyCanAdmin(k) ? [gatewayAdminTag(k)] : []), ...(k.memory && gatewayKeyCanAdmin(k) ? [gatewayMemoryTag()] : []), ...((k.library || k.libraryScopes) && gatewayKeyCanAdmin(k) ? [gatewayLibraryTag(k)] : []), ...(k.libraryScopes ? [] : [gatewayModelsBadge(k), ...gatewayKeptOutBadge(k), ...gatewayMCPBadge(k), gatewayQuotasBadge(k)]), ...(k.browser || k.readOnly || k.libraryScopes ? [] : [gatewayConcurrencyBadge(k), ...gatewaySessionsBadge(k), ...gatewaySkydiveBadge(k), gatewayTierBadge(k), gatewayRoutingBadge(k), gatewayRedactBadge(k)]), ...(k.libraryScopes ? [] : [gatewayLimitBadge(k)]), gatewayKeyMore(k));
     const under = gatewayLimit?.id === k.id ? [gatewayLimitEditor(k)] : [...keyUsed(k).map((u) => gatewayLimitLine(k, u)), ...(gatewayUsageHidden ? [] : gatewaySpendLine(k))];
     if (under.length) row.classList.add("with-limit"), row.append(...under);
     list.append(row);
@@ -436,6 +443,14 @@ function gatewayKeyMore(k) {
   more.onclick = (e) => {
     e.stopPropagation();
     if (more.classList.contains("open")) return closeAgentMenu();
+    // a provision key only writes the Library: access refuses it the rest
+    if (k.libraryScopes) return openRowMenu(more, [
+      { name: k.off ? "Enable key" : "Disable key", icon: POWER_GLYPH, run: () => gatewayKeyAction(k.off ? "on-key" : "off-key", { key: k.id }) },
+      { name: "Can write", icon: LIBRARY_GLYPH, run: () => gatewayScopesPick(k, more) },
+      { name: "Library API", icon: ADVANCED_GLYPH, run: () => gatewayLibraryPick(k, more) },
+      { name: "Rotate key", icon: ROTATE_GLYPH, run: () => askGatewayKey(k, true) },
+      { name: "Remove", icon: REMOVE_GLYPH, sep: true, run: () => askGatewayKey(k, false) },
+    ]);
     // off and on again here too, by name, beside Remove (wei_VC on X:
     // the tick alone wasn't seen as a switch, so a key was removed and
     // added again)
@@ -575,12 +590,59 @@ function gatewayLibraryPick(k, anchor) {
   openProtoMenu(anchor, opts, k.library || "", async (v) => {
     if (v === (k.library || "")) return;
     const out = await gatewayKeyAction("library-key", { key: k.id, library: v });
-    if (out) status(t(v === "any" ? "{name} can write the Library's instructions and skills from any computer" : v ? "{name} can write the Library's instructions and skills from this computer" : "{name} can't write the Library", { name: k.name }), "ok");
+    // a provision key's scopes are said by its row
+    if (out && k.libraryScopes && v) status(t(v === "any" ? "{name} works from any computer" : "{name} works from this computer", { name: k.name }), "ok");
+    else if (out) status(t(v === "any" ? "{name} can write the Library's instructions and skills from any computer" : v ? "{name} can write the Library's instructions and skills from this computer" : "{name} can't write the Library", { name: k.name }), "ok");
   }, "Library API", "sess-menu");
+}
+// KEY_SCOPES are what a provision key (#9999, access.Key.LibraryScopes) may
+// write, the scopes joined as access keeps them, in its order
+const KEY_SCOPES = [
+  { v: "library.instructions,library.skills", name: "Instructions and skills" },
+  { v: "library.instructions", name: "Instructions only" },
+  { v: "library.skills", name: "Skills only" },
+];
+function gatewayScopesPick(k, anchor) {
+  const had = k.libraryScopes.join(",");
+  openProtoMenu(anchor, KEY_SCOPES, had, async (v) => {
+    if (v === had) return;
+    const out = await gatewayKeyAction("library-key", { key: k.id, library: k.library || "", libraryScopes: v.split(",") });
+    if (out) status(t(v === "library.instructions" ? "{name} can write only the Library's instructions" : v === "library.skills" ? "{name} can write only the Library's skills" : "{name} can write the Library's instructions and skills", { name: k.name }), "ok");
+  }, "Can write", "sess-menu");
+}
+// gatewayScopesDraftPick: what a new key is for, models as any key or a
+// pipeline's writes to the Library. Asked here alone, as a key stays what
+// it was made (access.provisionActions)
+let gatewayScopesDraft = "";
+function gatewayScopesDraftPick(changed) {
+  const opts = [{ v: "", name: "Models and MCP servers" }, { v: KEY_SCOPES[0].v, name: "Library: instructions and skills" }, { v: KEY_SCOPES[1].v, name: "Library: instructions only" }, { v: KEY_SCOPES[2].v, name: "Library: skills only" }];
+  const b = el("button", "amodels key-scopes-draft");
+  b.type = "button";
+  const show = () => {
+    b.textContent = t(opts.find((o) => o.v === gatewayScopesDraft).name);
+    b.classList.toggle("set", !!gatewayScopesDraft);
+  };
+  show();
+  b.title = t("A key for the Library lets a script such as CI write instructions or skills. It can't use models or MCP servers, and stays that way.");
+  b.setAttribute("aria-label", t("Key is for"));
+  b.setAttribute("aria-haspopup", "menu");
+  b.setAttribute("aria-expanded", "false");
+  b.onclick = (e) => {
+    e.stopPropagation();
+    if (b.classList.contains("open")) return closeProtoMenu();
+    openProtoMenu(b, opts, gatewayScopesDraft, (v) => { gatewayScopesDraft = v; show(); changed(); }, "Key is for", "sess-menu");
+  };
+  return b;
 }
 // a key that can write the Library says so in its row, always: what it
 // writes goes into every agent's instructions and skills here
 function gatewayLibraryTag(k) {
+  if (k.libraryScopes) {
+    const scopes = KEY_SCOPES.find((s) => s.v === k.libraryScopes.join(","));
+    const tag = el("span", "amodels key-readonly key-library set", t("Library only") + " · " + t(k.library ? scopes?.name || "Library API" : "Off"));
+    tag.title = t(!k.library ? "This key can't write the Library now, nor use models or MCP servers" : k.library === "any" ? "This key only writes to the Library through the management API, from any computer. It can't use models or MCP servers." : "This key only writes to the Library through the management API, from this computer. It can't use models or MCP servers.");
+    return tag;
+  }
   const tag = el("span", "amodels key-readonly key-library set", t("Writes the Library"));
   tag.title = t(k.library === "any" ? "This key can change the Library's instructions and skills through the management API, from any computer" : "This key can change the Library's instructions and skills through the management API, from this computer");
   return tag;

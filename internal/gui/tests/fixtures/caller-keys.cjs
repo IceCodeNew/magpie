@@ -199,7 +199,8 @@ function fixture(lang, theme, events, options = {}) {
         const id = "new-key-" + (++serial);
         secret = body.secret?.trim() || "fixture-created-" + serial;
         secrets.set(id, secret);
-        keys.push({ id, name: body.name, masked: body.secret ? "…" + secret.slice(-4) : "sk-magpie-key-…created", ...(body.group ? { group: body.group } : {}) });
+        keys.push({ id, name: body.name, masked: body.secret ? "…" + secret.slice(-4) : "sk-magpie-key-…created", ...(body.group ? { group: body.group } : {}),
+          ...(body.libraryScopes ? { library: body.library, libraryScopes: body.libraryScopes } : {}) });
         // made in a group, it takes the group's settings (access.shareGroup)
         const from = body.group && keys.find((o) => o.id !== id && o.group === body.group);
         if (from) shareGroup(keys, from);
@@ -218,7 +219,10 @@ function fixture(lang, theme, events, options = {}) {
       if (action === "on-key" || action === "off-key") k.off = action === "off-key";
       if (action === "admin-key") k.admin = body.admin || undefined;
       if (action === "memory-key") k.memory = body.memory || undefined;
-      if (action === "library-key") k.library = body.library || undefined;
+      if (action === "library-key") {
+        k.library = body.library || undefined;
+        if (body.libraryScopes) k.libraryScopes = body.libraryScopes;
+      }
       if (action === "limit-key") {
         // what a key has used is the fixture's; a new limit starts unused
         const usedOf = (l) => {

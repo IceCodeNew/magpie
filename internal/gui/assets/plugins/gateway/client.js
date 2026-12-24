@@ -664,7 +664,8 @@ function renderConnect() {
   // a gateway MAGPIE_ADDR puts on the network (a Docker image's, whose
   // host is another machine to it) is shown with a gateway key everywhere
   const remote = connectURL !== g.url || !!g.onNetwork;
-  const keys = g.lan ? (gatewayKeys || []).filter((k) => !k.off) : [];
+  // a provision key reaches no model, so no client connects with one
+  const keys = g.lan ? (gatewayKeys || []).filter((k) => !k.off && !k.libraryScopes) : [];
   if (!keys.some((k) => k.id === connectKeyID)) {
     connectKeyID = "";
     connectSecret = null;

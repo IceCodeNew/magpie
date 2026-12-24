@@ -115,7 +115,7 @@ func groupKeys() []groupKeyJSON {
 	}
 	out := []groupKeyJSON{}
 	for _, k := range keys {
-		if k.Issuer != "" || k.Browser || k.ReadOnly {
+		if k.Issuer != "" || k.Browser || k.ReadOnly || len(k.LibraryScopes) > 0 {
 			continue
 		}
 		out = append(out, groupKeyJSON{ID: k.ID, Name: k.Name, Masked: k.Masked, Off: k.Off})
