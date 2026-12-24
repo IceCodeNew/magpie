@@ -10,39 +10,39 @@ import (
 	"strings"
 )
 
-// InstallProvisioned is skills/install for a provision key (#9999), which a
-// pipeline runs again on every push: a skill the library has from the same
-// repository, or one of the user's that repository's would take the place
-// of (followsHere), is updated to what input names now, another tag of it
-// included. Only a skill this call adds is recorded as keyID's
-// (Skill.ProvisionedBy). One the user has already stays theirs, or
-// installing over it would let the key remove it.
-//
-// An update is held back that would go over files changed here
-// (*EditedError, unless replace) or bring new warnings (*WarnedError); the
-// other skills are installed all the same. The error joins what wasn't
-// done, and the Result beside it says what was.
+// InstallProvisioned handles repeatable skills/install for a provision key (#9999).
 func InstallProvisioned(ctx context.Context, keyID, input string, paths, agents []string, replace bool) (*Result, error) {
-	// a download of this call's own: one kept for others (keepProbe) could
-	// miss a commit pushed since, and goes when another job probes the source
 	tmp := ""
 	defer func() { os.RemoveAll(tmp) }()
 	p, err := probeSource(ctx, input, "", func(_ string, _ *Probe, dir string) { tmp = dir })
 	if err != nil {
 		return nil, err
 	}
-	picked, err := p.pick(paths)
-	if err != nil {
-		return nil, err
+	var picked []Candidate
+	if len(paths) == 0 && len(p.Candidates) == 1 {
+		picked = p.Candidates
+	} else {
+		for _, path := range paths {
+			if i := slices.IndexFunc(p.Candidates, func(c Candidate) bool { return c.Path == path }); i >= 0 {
+				picked = append(picked, p.Candidates[i])
+			} else {
+				picked = nil
+				break
+			}
+		}
+	}
+	if len(picked) == 0 {
+		var have []string
+		for _, c := range p.Candidates {
+			have = append(have, c.Path)
+		}
+		return nil, fmt.Errorf("name skills of %s in \"paths\", from: %s", p.Source, strings.Join(have, ", "))
 	}
 	in := &installed{}
 	var updated, current []string
 	var undone []error
 	res, err := change(func(l *Library) error {
 		targets := Targets()
-		// a repository or tag new to the library starts with what it has
-		// now; in one the user follows, the skills added since are still
-		// theirs to be told of
 		if k, kind, repo, ref, ok := probePlace(p); ok && l.SeenSkills[k] == nil && len(l.fromPlace(kind, repo, ref)) == 0 {
 			l.offered(p, picked[0].Path, true)
 		}
@@ -57,7 +57,6 @@ func InstallProvisioned(ctx context.Context, keyID, input string, paths, agents 
 				if err := installFrom(l, p, []string{c.Path}, agents, false, in); err != nil {
 					undone = append(undone, err)
 				}
-				// had: an install cut short left its files, listed now
 				for _, name := range slices.Concat(in.added[added:], in.had[had:]) {
 					l.skill(name).ProvisionedBy = keyID
 				}
@@ -66,12 +65,31 @@ func InstallProvisioned(ctx context.Context, keyID, input string, paths, agents 
 				}
 				continue
 			}
-			same, err := l.updateTo(s, p, c, targets, replace)
-			if err != nil {
+			src := p.src
+			src.Path = c.Path
+			up := &skillUpdate{name: s.Name, src: &src, adopt: true, from: from}
+			if src.Kind == "git" {
+				up.commit = gitHeadOf(p.root)
+			}
+			if edited, _ := l.editState(s, targets); !replace && (edited || !s.Source.remote() && !sameTree(skillDir(s.Name), up.from)) {
+				undone = append(undone, &EditedError{Name: s.Name, From: src.Repo})
+				continue
+			}
+			if up.check(s); up.held != nil {
+				if !sameSource(s.Source, &src) {
+					up.held.src, up.held.at = &src, s.Source
+				}
+				holdUpdate(up.held)
+				undone = append(undone, &WarnedError{*up.held})
+				continue
+			}
+			before, _, _, bOK := hashWalk(skillDir(s.Name), leaveNothing, true)
+			if err := up.apply(l, targets); err != nil {
 				undone = append(undone, err)
 				continue
 			}
-			if same {
+			s.From, s.Calls = "", p.calls[c.Path]
+			if after, _, _, aOK := hashWalk(skillDir(s.Name), leaveNothing, true); bOK && aOK && before == after {
 				current = append(current, s.Name)
 			} else {
 				updated = append(updated, s.Name)
@@ -89,77 +107,15 @@ func InstallProvisioned(ctx context.Context, keyID, input string, paths, agents 
 	return res, errors.Join(append(undone, err)...)
 }
 
-// pick is the candidates at paths, each of which must be one: a pipeline's
-// mistyped path fails before anything is changed. With none named, it is
-// the only one there is.
-func (p *Probe) pick(paths []string) ([]Candidate, error) {
-	if len(paths) == 0 && len(p.Candidates) == 1 {
-		return p.Candidates, nil
-	}
-	var picked []Candidate
-	for _, path := range paths {
-		i := slices.IndexFunc(p.Candidates, func(c Candidate) bool { return c.Path == path })
-		if i < 0 {
-			picked = nil
-			break
-		}
-		picked = append(picked, p.Candidates[i])
-	}
-	if len(picked) == 0 {
-		var have []string
-		for _, c := range p.Candidates {
-			have = append(have, c.Path)
-		}
-		return nil, fmt.Errorf("name skills of %s in \"paths\", from: %s", p.Source, strings.Join(have, ", "))
-	}
-	return picked, nil
-}
-
-// updateTo puts the probed skill c in the place of the library's s, which
-// follows p's source, its ref included, from then on. same is whether its
-// files were those already.
-func (l *Library) updateTo(s *Skill, p *Probe, c Candidate, targets []*Target, replace bool) (same bool, err error) {
-	src := p.src
-	src.Path = c.Path
-	up := &skillUpdate{name: s.Name, src: &src, adopt: true, from: filepath.Join(p.root, filepath.FromSlash(c.Path))}
-	if src.Kind == "git" {
-		up.commit = gitHeadOf(p.root)
-	}
-	edited, _ := l.editState(s, targets)
-	// one with no source to compare with is the user's as it is
-	if !replace && (edited || !s.Source.remote() && !sameTree(skillDir(s.Name), up.from)) {
-		return false, &EditedError{Name: s.Name, From: src.Repo}
-	}
-	if up.check(s); up.held != nil {
-		if !sameSource(s.Source, &src) {
-			up.held.src, up.held.at = &src, s.Source
-		}
-		holdUpdate(up.held)
-		return false, &WarnedError{*up.held}
-	}
-	before, _, _, beforeOK := hashWalk(skillDir(s.Name), leaveNothing, true)
-	if err := up.apply(l, targets); err != nil {
-		return false, err
-	}
-	s.From = ""
-	s.Calls = p.calls[c.Path]
-	after, _, _, afterOK := hashWalk(skillDir(s.Name), leaveNothing, true)
-	return beforeOK && afterOK && before == after, nil
-}
-
-// ProvisionedBy is the id of the provision key that added the skill called
-// name, "" for one it didn't come from; ok is false when the library has no
-// such skill.
-func ProvisionedBy(name string) (keyID string, ok bool, err error) {
+func ProvisionedBy(name string) (string, bool, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	l, err := load()
 	if err != nil {
 		return "", false, err
 	}
-	s := l.skill(name)
-	if s == nil {
-		return "", false, nil
+	if s := l.skill(name); s != nil {
+		return s.ProvisionedBy, true, nil
 	}
-	return s.ProvisionedBy, true, nil
+	return "", false, nil
 }

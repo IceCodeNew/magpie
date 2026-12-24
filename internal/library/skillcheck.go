@@ -527,8 +527,6 @@ func CheckSkills() ([]SkillCheck, error) {
 	checks.Lock()
 	for i, c := range out {
 		if h := checks.m[c.Name].Held; h != nil && h.src != nil && c.Status != "gone" {
-			// from another source than the one just asked, which says
-			// nothing of it: it waits for the user still
 			out[i].Status, out[i].Held = "update", h
 		} else {
 			out[i].Held = stillHeld(checks.m[c.Name], c)

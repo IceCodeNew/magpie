@@ -1516,59 +1516,15 @@ subagents.
 
 ##### Provision keys
 
-A Library key is a gateway key all the same: it can use models too. For a
-pipeline's secret store, make a provision key instead (#9999). It writes the
-Library's instructions, its skills or both, and reaches nothing else of
-magpie's: no model, MCP server, usage or other route.
+A provision key (#9999) is permanently scoped to `library.instructions`, `library.skills`, or both (no models, MCP servers, or other routes; out-of-scope returns 403 `provision_key_scope`; `library/agents` takes either). Excluded from backups/sync and kept locally on restore; each call logs the key's name. Create via Gateway → Add gateway key or CLI:
 
 ```sh
-magpie provision-key add ci-library --scope library.instructions,library.skills   # prints the key, once
-magpie provision-key add ci-remote --scope library.skills --any                   # from other machines too
-magpie provision-key list
-magpie provision-key scope <id> library.skills
-magpie provision-key reach <id> any
-magpie provision-key rotate|revoke|remove <id>
-
-B=http://127.0.0.1:3425/v1/magpie/admin/library
-curl --fail-with-body -X POST $B/instructions/set -H "Authorization: Bearer $KEY" --data-binary @system-prompt.md
-curl --fail-with-body -X POST $B/skills/install -H "Authorization: Bearer $KEY" \
-  -d '{"source":"me/my-skills","paths":["skills/foo"],"agents":["claude","codex"]}'
+magpie provision-key add ci-library --scope library.instructions,library.skills [--any]
+magpie provision-key list | scope <id> <scopes> | reach <id> local|any | rotate|revoke|remove <id>
 ```
 
-In the app, pick what the key is for as you add it (Gateway, Add gateway
-key). Its row says Library only and what it can write. A key is a provision
-key from when it is made and stays one: an ordinary key can't become one,
-nor one an ordinary key.
-
-- **Scopes.** `library/instructions` takes `library.instructions` and
-  `library/skills` takes `library.skills`; without it, and on any route
-  outside the management API, the answer is 403 `provision_key_scope`.
-  `library/agents` takes either.
-- **Installing again.** `install` can run on every push. A skill the
-  Library has from that repository is updated to what `source` names, a new
-  tag or branch of it included, and `agents`, when sent, become the agents
-  that have it. `result` says which were `installed`, `updated` or
-  `current`. `paths` are the skills' folders in the repository, and may be
-  left out when it has one skill; a path that isn't there is 400 and
-  changes nothing. An update that would replace files changed on this
-  computer, or a skill of your own by that name, or that brings new warnings
-  from the skill check, is 409 `library_update_held`: that skill stays as it
-  is, and the others of the call are done, as `result` says.
-  `"replace": true` replaces the files, keeping them with the backups. A
-  warning is looked at and accepted in the app. A skill installed for the
-  first time isn't held for its warnings; the app shows them. `update` (by
-  `name`) and `update-all` answer the same 409 `library_update_held` for a
-  held update and 400 `library_install_failed` for one that couldn't be
-  done, with what was done in `result`; `seen` is not taken from the key.
-- **Removing.** The key removes the skills it installed. For any other, one
-  you installed that it later updated included, it must send
-  `"confirm": true`, or the answer is 403 `provision_remove_guard`. What it
-  removes always goes to the Library's backups.
-- **Backups and sync.** A provision key is in no backup and no sync, and a
-  restore leaves the ones on this computer as they are. Make one on each
-  computer a pipeline writes to.
-
-Each call is logged with the key's name.
+- `install` updates matching repo skills across refs, applies `agents`, reports `installed`/`updated`/`current`, and returns 400 on invalid `paths`. Local edits or new warnings return 409 `library_update_held` (same for `update`/`update-all`, `seen` ignored); `"replace": true` overrides edits (backed up).
+- `remove`/`rm` deletes skills this key installed; others require `"confirm": true` (else 403 `provision_remove_guard`), always backed up.
 
 ### Embeddings and rerank
 

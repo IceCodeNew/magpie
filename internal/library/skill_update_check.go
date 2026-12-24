@@ -29,11 +29,8 @@ type HeldUpdate struct {
 	// made as long as those are still the new ones (UpdateSkillSeen)
 	Seen string `json:"seen,omitempty"`
 	// ID is a new skill's (NewSkill.ID), which stays offered to add
-	ID string `json:"id,omitempty"`
-	// src is where the update is from when that isn't the skill's own
-	// source, which was at then: a provision key's install of another tag
-	// (updateTo)
-	src, at *Source
+	ID      string  `json:"id,omitempty"`
+	src, at *Source // cross-ref held update source and original source (updateTo)
 }
 
 // WarnedError is an update of one skill refused for its new warnings.
@@ -119,9 +116,7 @@ func holdUpdate(h *HeldUpdate) {
 	checks.m[h.Name] = c
 }
 
-// heldFrom is the source of the update of s held with the warnings seen,
-// nil when it is the skill's own, or was held for another skill by its name
-// that is gone since.
+// heldFrom returns the cross-ref source of a held update matching seen and s.Source.
 func heldFrom(s *Skill, seen string) *Source {
 	checks.Lock()
 	defer checks.Unlock()

@@ -3513,38 +3513,10 @@ repositories or an intranet host signed in with their credentials
 (`TestAdminAPILibraryScope`, `TestAdminAPILibrary`,
 `TestAdminAPILeavesLibraryKeys`).
 
-A provision key (#9999) is a key with `Key.LibraryScopes`: a pipeline's
-credential for the Library's instructions, its skills or both
-(`magpie provision-key`, [`provision_key_cli.go`](../../internal/cli/provision_key_cli.go);
-the app's `gatewayScopesDraftPick`, `gateway-key-provision.test.cjs`).
-
-- It is one from `add-key` on and stays one. `Update` takes only
-  `provisionActions` on it, so nothing gives it models or takes its scopes
-  away, and `library-key` turned off leaves it with nothing to reach. Its
-  secret is in a pipeline's store: a leaked copy must not become an
-  ordinary key's (`TestProvisionKeyStaysOne`).
-- `keySurfaceGuard` refuses it every route pattern but `AdminPath`, by what
-  it may reach rather than a list of what it may not, so a route added
-  later is refused too (`TestProvisionKeyEveryRoute`). The one route that
-  answers it is `GoroutinesPath`, which asks this computer for no key.
-  `Models` and `MCP` are kept at none beside the scopes, so an older magpie
-  that reads the file gives it neither.
-- `admin` asks `AdminLibraryScope` of a path, and `serveAdmin` asks again.
-  Scopes a magpie doesn't know give nothing (`TestProvisionKeyScopes`,
-  `TestProvisionKeyUnknownScopeReachesNothing`).
-- `access.Export` leaves it out of every bundle, and `access.Restore` keeps
-  the ones here, leaving out a bundle's key with the id or secret of one
-  (`TestProvisionKeyStaysOnItsComputer`).
-- An Admin key can neither make nor change one: `adminMayChangeKey` refuses
-  `libraryScopes` on any key action (`TestAdminAPILeavesProvisionKeys`).
-- A pipeline goes by the status: `adminProvisioned` and
-  `adminProvisionedUpdate` answer a held update 409 `library_update_held`
-  and one that couldn't be done 400 `library_install_failed`, for `install`,
-  `update` and `update-all` alike. The page tells the user a held update as
-  a 200 with `result.warned`, for them to accept.
-
-What its installs and removals are held to is the
-[Library's](library.md#constraints-and-failure-behavior).
+A provision key (#9999, `Key.LibraryScopes`; `magpie provision-key` in [`provision_key_cli.go`](../../internal/cli/provision_key_cli.go), GUI `gatewayScopesDraftPick`, `gateway-key-provision.test.cjs`) is a Library-only pipeline credential:
+- Immutable role: created via `add-key` with `Models`/`MCP` set to none; `Update` allows only `provisionActions`, and `adminMayChangeKey` blocks admin keys from creating or mutating one (`TestProvisionKeyStaysOne`, `TestAdminAPILeavesProvisionKeys`).
+- Deny-by-default surface: `keySurfaceGuard` blocks every route except `AdminPath` (and local `GoroutinesPath`); `admin` and `serveAdmin` enforce `AdminLibraryScope` so unknown scopes grant nothing (`TestProvisionKeyEveryRoute`, `TestProvisionKeyScopes`, `TestProvisionKeyUnknownScopeReachesNothing`).
+- Local-only & status contract: `Export` excludes provision keys and `Restore` keeps local ones (`TestProvisionKeyStaysOnItsComputer`). `adminProvisioned` returns 409 `library_update_held` / 400 `library_install_failed` for `install`, `update`, and `update-all`. See [Library](library.md#constraints-and-failure-behavior).
 
 ### Route events for a display
 

@@ -56,13 +56,8 @@ func SetAdminHandler(h http.Handler) { adminHandler.Store(&h) }
 // AdminCode is the error code a key without Admin is refused with.
 const AdminCode = "gateway_key_not_admin"
 
-// ProvisionKeyScopeCode is the error code a scoped provision key
-// (access.Key.LibraryScopes) is refused a domain or surface outside its
-// scopes with (#9999).
 const ProvisionKeyScopeCode = "provision_key_scope"
 
-// AdminLibraryScope is the access.LibraryScope* domain rest needs, or
-// "" when any Library grant reaches it (agents discovery).
 func AdminLibraryScope(rest string) string {
 	p := path.Clean("/" + rest)
 	switch {

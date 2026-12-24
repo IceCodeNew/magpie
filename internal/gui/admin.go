@@ -108,14 +108,12 @@ func serveAdmin(w http.ResponseWriter, r *http.Request) {
 	// that carries Library alone reaches nothing else
 	who := access.Caller(r.Context())
 	if who.Provision() {
-		// a scoped provision key never reaches non-Library admin routes,
-		// and inside Library routes needs the matching domain scope
 		if !gateway.AdminLibrary(r.URL.Path) {
 			adminError(w, http.StatusForbidden, "this provision key reaches only the Library's management routes")
 			return
 		}
 		if scope := gateway.AdminLibraryScope(r.URL.Path); who.Library != "" && scope != "" && !who.LibraryAllows(scope) {
-			adminCodeError(w, http.StatusForbidden, gateway.ProvisionKeyScopeCode, "this provision key's scopes do not cover this route: grant it "+scope)
+			adminResultError(w, http.StatusForbidden, gateway.ProvisionKeyScopeCode, "this provision key's scopes do not cover this route: grant it "+scope, nil)
 			return
 		}
 	}
@@ -234,8 +232,6 @@ func adminMayChangeKey(w http.ResponseWriter, r *http.Request) bool {
 	}
 	action := r.PathValue("action")
 	if in.LibraryScopes != nil {
-		// a provision key writes the Library, which managing magpie
-		// doesn't give: made here, its secret would be the caller's
 		adminError(w, http.StatusForbidden, "the management API makes no provision key: use `magpie provision-key` or the app")
 		return false
 	}

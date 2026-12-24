@@ -108,9 +108,7 @@ func keySurfaceGuard(mux *routeMux, next http.Handler) http.Handler {
 		if who.Provision() {
 			if _, pattern := mux.Handler(r); pattern != AdminPath {
 				log.Printf("refused %s %s: gateway key %q is a Library provision key", r.Method, r.URL.Path, who.KeyName)
-				writeJSON(w, http.StatusForbidden, map[string]any{"error": map[string]any{
-					"message": "this key only provisions the Library's instructions and skills through " + AdminPath + "library/...: it can call no model and use no MCP server",
-					"type":    "permission_error", "code": ProvisionKeyScopeCode}})
+				writeJSON(w, http.StatusForbidden, map[string]any{"error": map[string]any{"message": "this key only provisions the Library's instructions and skills through " + AdminPath + "library/...: it can call no model and use no MCP server", "type": "permission_error", "code": ProvisionKeyScopeCode}})
 				return
 			}
 		}

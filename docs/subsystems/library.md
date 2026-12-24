@@ -142,22 +142,7 @@ skill's original relative path (`skillPickerList`, `library-pick-scroll.test.cjs
 
 ## Constraints and failure behavior
 
-- A provision key's install (`InstallProvisioned`,
-  [`provision.go`](../../internal/library/provision.go), #9999) is run again
-  on every push, so a skill the library has from that repository is updated
-  from the download at hand, at the ref the source names, where
-  `InstallSkills` leaves it. The download is the call's own (`probeSource`),
-  never one `keepProbe` keeps: that could be from before the push, and is
-  removed when another job probes the source. It is `Anonymous`. Only a
-  skill the call adds gets `Skill.ProvisionedBy`, the key's id: that key may
-  remove it without confirming, and one the user had stays theirs though the
-  key updates it. An update held back (`EditedError`, `WarnedError`; a skill
-  of the user's `followsHere` would link counts as edited when its files
-  differ) stops no other skill of the call. `ProvisionedBy` names a key of
-  this computer's: a bundle doesn't carry it, and `Put` keeps it
-  (`TestProvisionKeyInstallIsRepeatable`, `TestProvisionKeyInstallsAnotherTag`,
-  `TestProvisionKeyInstallsAtOnce`, `TestProvisionKeyInstallIsHeldBack`,
-  `TestProvisionKeyRemovesOnlyItsOwn`, `TestProvisionedByStaysOnThisComputer`).
+- Provision-key installs (`InstallProvisioned`, [`provision.go`](../../internal/library/provision.go), #9999) use a private `Anonymous` `probeSource` download, update matching repo skills in place across refs, tag only newly added skills with local-only `Skill.ProvisionedBy` (excluded from bundles, kept by `Put`), and hold back `EditedError`/`WarnedError` per skill without blocking others (`TestProvisionKey*`, `TestProvisionedByStaysOnThisComputer`).
 - Project sync removes complete Magpie blocks in `.gitignore` and
   `info/exclude`, keeping user lines and their original line endings.
   Files with no matching block are left untouched unless sync needs to

@@ -209,16 +209,8 @@ type Key struct {
 	// instructions go into every agent's prompt here and a skill is what
 	// an agent runs, which managing providers and keys doesn't give. Only
 	// a key the user made themselves can have it, as Admin (libraryOf).
-	Library string `json:"library,omitempty"`
-	// LibraryScopes makes the key a provision key (#9999): it reaches the
-	// Library domains named (LibraryScopeInstructions, LibraryScopeSkills)
-	// at Library's level, and no model, MCP server or other route. A key
-	// is made one by "add-key" and stays one, since its secret sits in a
-	// pipeline's store: turned back into an ordinary key, a leaked copy
-	// could spend every account. Models and MCP are kept at none beside
-	// it, so a magpie from before this field, which reads it as any other
-	// key, still gives it neither. Empty for every other key.
-	LibraryScopes []string `json:"libraryScopes,omitempty"`
+	Library       string   `json:"library,omitempty"`
+	LibraryScopes []string `json:"libraryScopes,omitempty"` // non-empty marks a provision key (#9999)
 	// Kinds lets the key's /v1/models list image, video, embedding and
 	// rerank models too without asking for them with ?kind=, as Cherry
 	// Studio is listed: for an app that can't ask and tells them from its
@@ -391,9 +383,7 @@ type Identity struct {
 	// Memory is Key.Memory, false for a key that can't have it (memoryOf).
 	Memory bool
 	// Library is Key.Library, "" for a key that can't have it (libraryOf).
-	Library string
-	// LibraryScopes is Key.LibraryScopes, kept when Library is "" too: a
-	// provision key whose Library is off reaches nothing (Provision).
+	Library       string
 	LibraryScopes []string
 	// Kinds is Key.Kinds.
 	Kinds bool
@@ -597,10 +587,7 @@ func Default(secret string) bool {
 		subtle.ConstantTimeCompare([]byte(secret), []byte(s.LANKey)) == 1
 }
 
-// Export returns credentials only for the encrypted backup bundle. A
-// provision key (Key.LibraryScopes) stays on the computer that minted it:
-// a secret in a synced bundle would travel to every machine and be
-// re-imported by a restore.
+// Export returns credentials for the encrypted backup bundle, excluding local-only provision keys.
 func Export() ([]Key, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -611,12 +598,7 @@ func Export() ([]Key, error) {
 	return slices.DeleteFunc(keys, Key.provision), nil
 }
 
-// Restore replaces the gateway credentials when restoring their settings.
-// Provision keys stay local-only in both directions: a bundle never
-// brings one in, and restoring a bundle never drops or overwrites one
-// minted on this computer. A bundle's key with the id or the secret of one
-// here is left out, or that secret would open an ordinary key. A store
-// that can't be read is left as it is: it may hold one.
+// Restore replaces gateway credentials while keeping local provision keys and dropping conflicting bundle keys.
 func Restore(keys []Key) error {
 	mu.Lock()
 	defer mu.Unlock()
@@ -674,11 +656,8 @@ type Change struct {
 	Admin string `json:"admin,omitempty"`
 	// Memory is what "memory-key" sets (Key.Memory).
 	Memory bool `json:"memory,omitempty"`
-	// Library is what "library-key" sets (CleanAdmin's levels, Key.Library),
-	// and the level "add-key" gives a key made with LibraryScopes.
-	Library string `json:"library,omitempty"`
-	// LibraryScopes has "add-key" make a provision key (Key.LibraryScopes),
-	// and "library-key" change the scopes of one; nil leaves them.
+	// Library is what "library-key" (or "add-key" with LibraryScopes) sets.
+	Library       string   `json:"library,omitempty"`
 	LibraryScopes []string `json:"libraryScopes,omitempty"`
 	// Kinds is what "kinds-key" sets (Key.Kinds).
 	Kinds bool `json:"kinds,omitempty"`
@@ -1044,11 +1023,9 @@ func Update(action string, in Change) (string, error) {
 				if !keys[i].provision() {
 					return "", errors.New("Only a key made as a provision key has scopes: add one, as this key's secret may be with an agent already")
 				}
-				scopes, err := CleanLibraryScopes(in.LibraryScopes)
-				if err != nil {
+				if keys[i].LibraryScopes, err = CleanLibraryScopes(in.LibraryScopes); err != nil {
 					return "", err
 				}
-				keys[i].LibraryScopes = scopes
 			}
 			keys[i].Library = level
 		case "on-key", "off-key":
@@ -1382,29 +1359,17 @@ func libraryOf(k Key) string {
 	return k.Library
 }
 
-// provision is whether the key is a provision key (Key.LibraryScopes).
-func (k Key) provision() bool { return len(k.LibraryScopes) > 0 }
-
-// Provision is whether the caller's key is a provision key
-// (Key.LibraryScopes): the Library's management routes are all it reaches.
+func (k Key) provision() bool        { return len(k.LibraryScopes) > 0 }
 func (who Identity) Provision() bool { return len(who.LibraryScopes) > 0 }
 
-// provisionActions are Update's actions a provision key takes. Any other
-// is refused, one added later included, since it would give the key a use
-// beside the Library or take its scopes away.
-var provisionActions = map[string]bool{
-	"rotate-key": true, "rename-key": true, "library-key": true, "copy-key": true,
-	"on-key": true, "off-key": true, "remove-key": true, "move-key": true,
-}
+// provisionActions is the allowlist of Update actions permitted on provision keys.
+var provisionActions = map[string]bool{"rotate-key": true, "rename-key": true, "library-key": true, "copy-key": true, "on-key": true, "off-key": true, "remove-key": true, "move-key": true}
 
-// The Library domains a provision key can be granted (#9999).
 const (
 	LibraryScopeInstructions = "library.instructions"
 	LibraryScopeSkills       = "library.skills"
 )
 
-// CleanLibraryScopes checks and normalizes a provision key's scopes:
-// known names, deduplicated, in canonical order, non-empty.
 func CleanLibraryScopes(scopes []string) ([]string, error) {
 	var out []string
 	for _, raw := range scopes {
@@ -1426,13 +1391,8 @@ func CleanLibraryScopes(scopes []string) ([]string, error) {
 	return out, nil
 }
 
-// LibraryAllows reports whether the caller's Library grant covers scope.
-// A key that is no provision key has both domains.
 func (who Identity) LibraryAllows(scope string) bool {
-	if who.Library == "" {
-		return false
-	}
-	return !who.Provision() || slices.Contains(who.LibraryScopes, scope)
+	return who.Library != "" && (!who.Provision() || slices.Contains(who.LibraryScopes, scope))
 }
 
 // memoryOf is whether a key really may use Magpie Memory from another
