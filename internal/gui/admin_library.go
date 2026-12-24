@@ -205,7 +205,10 @@ func adminLibraryRoutes(mux *http.ServeMux, app http.Handler) {
 				break
 			}
 			// new warnings are for the user to look at and accept, so
-			// "seen", which accepts them, doesn't go on
+			// "seen", which accepts them, doesn't go on. The page answers
+			// the user a held update as a 200 with result.warned; a
+			// pipeline goes by the status, so update and update-all are
+			// answered here, as install is (adminProvisionedUpdate)
 			var in struct {
 				Name    string
 				Replace bool
@@ -214,7 +217,16 @@ func adminLibraryRoutes(mux *http.ServeMux, app http.Handler) {
 				adminError(w, http.StatusBadRequest, err.Error())
 				return
 			}
-			body, _ = json.Marshal(in)
+			res, err := library.UpdateSkillSeen(in.Name, in.Replace, "")
+			adminProvisionedUpdate(w, res, err)
+			return
+		case "update-all":
+			if !who.Provision() {
+				break
+			}
+			res, err := library.UpdateSkills()
+			adminProvisionedUpdate(w, res, err)
+			return
 		case "agents":
 			// a list left out would take the skill from every agent
 			var in struct{ Agents []string }
@@ -285,6 +297,45 @@ func adminProvisioned(w http.ResponseWriter, res *library.Result, err error) {
 		return
 	case err != nil:
 		adminResultError(w, http.StatusBadRequest, "library_install_failed", err.Error(), res)
+		return
+	}
+	v, err := adminSkills(res)
+	if err != nil {
+		adminError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, v)
+}
+
+// adminProvisionedUpdate answers a provision key's update or update-all
+// the way adminProvisioned answers install: a held update (new warnings, or
+// files changed on this computer) is 409 library_update_held, and one that
+// couldn't be done 400 library_install_failed, each with what was done in
+// result. The page answers the user a held update as a 200 with
+// result.warned, for them to read and accept; a pipeline reads the status.
+func adminProvisionedUpdate(w http.ResponseWriter, res *library.Result, err error) {
+	_, isEdited := errors.AsType[*library.EditedError](err)
+	warned, isWarned := errors.AsType[*library.WarnedError](err)
+	gone, isGone := errors.AsType[*library.GoneError](err)
+	switch {
+	case isGone:
+		res, err = &library.Result{Changed: []string{}, Problems: []library.Problem{}, Gone: []string{gone.Name}}, nil
+	case isWarned:
+		adminResultError(w, http.StatusConflict, "library_update_held", err.Error(), &library.Result{Changed: []string{}, Problems: []library.Problem{}, Warned: []library.HeldUpdate{warned.HeldUpdate}})
+		return
+	case isEdited:
+		adminResultError(w, http.StatusConflict, "library_update_held", err.Error(), res)
+		return
+	case err != nil:
+		adminResultError(w, http.StatusBadRequest, "library_install_failed", err.Error(), res)
+		return
+	}
+	switch {
+	case res != nil && len(res.Warned) > 0:
+		adminResultError(w, http.StatusConflict, "library_update_held", "the update brings new warnings, which the user looks at and accepts in the app", res)
+		return
+	case res != nil && len(res.Unupdated) > 0:
+		adminResultError(w, http.StatusBadRequest, "library_install_failed", "some skills couldn't be updated: see result.unupdated", res)
 		return
 	}
 	v, err := adminSkills(res)

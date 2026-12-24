@@ -427,14 +427,22 @@ func TestProvisionKeyInstallIsHeldBack(t *testing.T) {
 	if code, out := b.call(key, "POST", "skills/install", b.install("", "house")); code != http.StatusConflict || !strings.Contains(out, "library_update_held") {
 		t.Errorf("an update with a new warning: %d %s, want 409", code, out)
 	}
-	// nor can the key accept the warning: its "seen" is the user's to send
+	// nor can the key accept the warning: its "seen" is the user's to send.
+	// A held update is a 409 to the pipeline, as install's is, with the
+	// warnings in result, for update and update-all alike
+	code, out := b.call(key, "POST", "skills/update", `{"name":"house"}`)
 	var warned struct {
 		Result library.Result `json:"result"`
 	}
-	if err := json.Unmarshal([]byte(b.must(key, "POST", "skills/update", `{"name":"house"}`)), &warned); err != nil || len(warned.Result.Warned) != 1 {
-		t.Fatalf("the warning: %+v %v", warned.Result, err)
+	if code != http.StatusConflict || !strings.Contains(out, "library_update_held") || json.Unmarshal([]byte(out), &warned) != nil || len(warned.Result.Warned) != 1 {
+		t.Fatalf("an update with a new warning: %d %s, want 409 library_update_held with its warning", code, out)
 	}
-	b.call(key, "POST", "skills/update", `{"name":"house","seen":"`+warned.Result.Warned[0].Seen+`"}`)
+	if code, out := b.call(key, "POST", "skills/update-all", `{}`); code != http.StatusConflict || !strings.Contains(out, "library_update_held") {
+		t.Errorf("update-all with a new warning: %d %s, want 409", code, out)
+	}
+	if code, out := b.call(key, "POST", "skills/update", `{"name":"house","seen":"`+warned.Result.Warned[0].Seen+`"}`); code != http.StatusConflict {
+		t.Errorf("the key accepted the warning with its seen: %d %s, want 409", code, out)
+	}
 	if !strings.Contains(skillText(t, "house"), "One.") {
 		t.Error("the update with a warning went in")
 	}
@@ -454,6 +462,9 @@ func TestProvisionKeyInstallIsHeldBack(t *testing.T) {
 	}
 	if code, out := b.call(key, "POST", "skills/install", b.install("", "house")); code != http.StatusConflict || !strings.Contains(out, "library_update_held") {
 		t.Errorf("an update over the user's change: %d %s, want 409", code, out)
+	}
+	if code, out := b.call(key, "POST", "skills/update", `{"name":"house"}`); code != http.StatusConflict || !strings.Contains(out, "library_update_held") {
+		t.Errorf("update over the user's change: %d %s, want 409 library_update_held", code, out)
 	}
 	if !strings.Contains(skillText(t, "house"), "Mine.") {
 		t.Error("the user's change is gone")

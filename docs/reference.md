@@ -1556,7 +1556,10 @@ nor one an ordinary key.
   is, and the others of the call are done, as `result` says.
   `"replace": true` replaces the files, keeping them with the backups. A
   warning is looked at and accepted in the app. A skill installed for the
-  first time isn't held for its warnings; the app shows them.
+  first time isn't held for its warnings; the app shows them. `update` (by
+  `name`) and `update-all` answer the same 409 `library_update_held` for a
+  held update and 400 `library_install_failed` for one that couldn't be
+  done, with what was done in `result`; `seen` is not taken from the key.
 - **Removing.** The key removes the skills it installed. For any other, one
   you installed that it later updated included, it must send
   `"confirm": true`, or the answer is 403 `provision_remove_guard`. What it

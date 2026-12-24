@@ -3537,6 +3537,11 @@ the app's `gatewayScopesDraftPick`, `gateway-key-provision.test.cjs`).
   (`TestProvisionKeyStaysOnItsComputer`).
 - An Admin key can neither make nor change one: `adminMayChangeKey` refuses
   `libraryScopes` on any key action (`TestAdminAPILeavesProvisionKeys`).
+- A pipeline goes by the status: `adminProvisioned` and
+  `adminProvisionedUpdate` answer a held update 409 `library_update_held`
+  and one that couldn't be done 400 `library_install_failed`, for `install`,
+  `update` and `update-all` alike. The page tells the user a held update as
+  a 200 with `result.warned`, for them to accept.
 
 What its installs and removals are held to is the
 [Library's](library.md#constraints-and-failure-behavior).
