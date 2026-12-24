@@ -89,7 +89,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.keyboard.press("Escape");
         assert.equal(await form(), null);
         await add.click();
-        await page.locator("#gatewayKeys .adding .kb button").nth(0).click();
+        await page.locator("#gatewayKeys .adding .kb button.text").nth(0).click();
         assert.equal(await form(), null, "Cancel puts it away");
         await settle();
         assert.equal(await at(), y, "putting it away moved the page");
